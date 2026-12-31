@@ -1,0 +1,61 @@
+// Paste this whole file into Extensions > Apps Script of your Google Sheet.
+// Every RSVP from the website becomes one new row in the "RSVPs" tab.
+const HEADERS = ["Time (IST)", "Name", "Attending", "Guests", "Days", "Message", "Invited as"];
+const SHEET_ID = "1Q7_ZUA84G3i9QNfsPW6UDS-k_-PqyyR8EvdP5mp17Fo";
+function doGet(e) {
+  return ContentService
+    .createTextOutput("RSVP endpoint is live. Send POST requests to submit.")
+    .setMimeType(ContentService.MimeType.TEXT);
+}
+function doPost(e) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    const d = e && e.postData && e.postData.contents ? JSON.parse(e.postData.contents) : {};
+    const ss = SpreadsheetApp.openById(SHEET_ID);
+    let sh = ss.getSheetByName("RSVPs");
+    if (!sh) {
+      sh = ss.insertSheet("RSVPs");
+      sh.appendRow(HEADERS);
+      sh.getRange(1, 1, 1, HEADERS.length).setFontWeight("bold").setBackground("#f3e3b8");
+      sh.setFrozenRows(1);
+    }
+    const clean = v => {
+      v = String(v == null ? "" : v).slice(0, 500);
+      return /^[=+\-@]/.test(v) ? "'" + v : v;
+    };
+    sh.appendRow([
+      clean(d.time),
+      clean(d.name),
+      clean(d.attending),
+      Number(d.guests) || 0,
+      clean(d.days),
+      clean(d.message),
+      clean(d.invitedAs)
+    ]);
+    SpreadsheetApp.flush();
+    return ContentService.createTextOutput("ok:" + sh.getLastRow());
+  } finally {
+    lock.releaseLock();
+  }
+}
+// function doPost(e) {
+//   const lock = LockService.getScriptLock();
+//   lock.waitLock(20000);
+//   try {
+//     const d = JSON.parse(e.postData.contents);
+//     const ss = SpreadsheetApp.getActiveSpreadsheet();
+//     let sh = ss.getSheetByName("RSVPs");
+//     if (!sh) {
+//       sh = ss.insertSheet("RSVPs");
+//       sh.appendRow(HEADERS);
+//       sh.getRange(1, 1, 1, HEADERS.length).setFontWeight("bold").setBackground("#f3e3b8");
+//       sh.setFrozenRows(1);
+//     }
+//     const clean = v => { v = String(v == null ? "" : v).slice(0, 500); return /^[=+\-@]/.test(v) ? "'" + v : v; }; // stop spreadsheet-formula injection
+//     sh.appendRow([clean(d.time), clean(d.name), clean(d.attending), Number(d.guests) || 0, clean(d.days), clean(d.message), clean(d.invitedAs)]);
+//     return ContentService.createTextOutput("ok");
+//   } finally {
+//     lock.releaseLock();
+//   }
+// }

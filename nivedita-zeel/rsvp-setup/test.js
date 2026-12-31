@@ -1,0 +1,26 @@
+// Run: node rsvp-setup/test.js   (tests the pure validation helpers in Code.gs)
+const fs = require('fs'), vm = require('vm'), assert = require('assert');
+const ctx = {console};
+vm.createContext(ctx);
+vm.runInContext(fs.readFileSync(__dirname + '/Code.gs', 'utf8') + '\n;this.validate_=validate_;this.clean_=clean_;', ctx);
+const v = ctx.validate_;
+const base = {id:'k7x2m9qa', token:'k7x2m9qa', version:'bride', name:' Priya & family ', attending:'Yes', guests:3, day1:true, day2:false, message:'Blessings'};
+const ok = (o, f) => { const r = v(Object.assign({}, base, o)); assert(r.ok, JSON.stringify(r)); f && f(r.rec); };
+const bad = (o, msg) => { const r = v(Object.assign({}, base, o)); assert(!r.ok, 'should reject ' + JSON.stringify(o)); msg && assert(r.error.includes(msg), r.error); };
+ok({}, r => { assert.strictEqual(r.name, 'Priya & family'); assert.strictEqual(r.guests, 3); assert.strictEqual(r.day2, false); });
+ok({attending:'No', guests:5, day1:true}, r => { assert.strictEqual(r.guests, 0); assert.strictEqual(r.day1, false); });
+ok({version:'hacker'}, r => assert.strictEqual(r.version, ''));
+ok({token:'bad token!'}, r => assert.strictEqual(r.token, ''));
+ok({message:'x'.repeat(900)}, r => assert.strictEqual(r.message.length, 500));
+ok({guests:'4'}, r => assert.strictEqual(r.guests, 4));
+bad({website:'http://spam'}, 'Rejected');
+bad({id:'a'}, 'Invalid');
+bad({id:'../../etc'}, 'Invalid');
+bad({name:'   '}, 'name');
+bad({attending:'Maybe'}, 'attend');
+bad({day1:false, day2:false}, 'day');
+bad({guests:0}, 'Guests');
+bad({guests:16}, 'Guests');
+bad({guests:'abc'}, 'Guests');
+assert(!v(null).ok);
+console.log('all rsvp validation tests passed');
